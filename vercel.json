@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node ferramentas/montar-vercel.mjs",
+  "outputDirectory": "public",
+  "functions": { "api/index.js": { "includeFiles": "{imoveis/*/imovel.json,publico/*.html}", "maxDuration": 30 } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }] },
+    { "source": "/(vendor|fontes)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] },
+    { "source": "/i/(.*)/fotos/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
+  ]
+}

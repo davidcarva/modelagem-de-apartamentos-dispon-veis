@@ -1,0 +1,14 @@
+node_modules/
+.env
+dados/
+public/
+.vercel/
+# material de trabalho que não vai para o repositório público
+CLAUDE.md
+planejamento/
+revisao/
+videos/
+ferramentas/videos/
+ferramentas/render/
+imoveis/horto/fotos/predio-fachada*
+imoveis/horto/fotos/predio-hall-natal*

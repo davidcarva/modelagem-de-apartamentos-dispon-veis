@@ -1,0 +1,45 @@
+{
+  "titulo": "Apartamento de 3 suítes no Horto Florestal, Salvador",
+  "resumo": "135 m² privativos, nascente, 3 suítes climatizadas, varandas em todos os ambientes e 3 vagas cobertas na garagem, com instalação para carregador de carro elétrico. Visite em 3D e agende sua visita.",
+  "capa": "fotos/sala-3.webp",
+  "preco": null,
+  "custos": [["Condomínio", 2200], ["IPTU", 314]],
+  "contato": { "responsavel": "", "creci": "", "whatsapp": "" },
+  "fatos": [["135 m²", "privativos"], ["3", "suítes"], ["3", "vagas cobertas"], ["2", "por andar"], ["Carro elétrico", "instalação para carregador na garagem"]],
+  "comodos": {
+    "sala": { "texto": "Dois ambientes, estar e jantar, abertos para a varanda por portas de correr.", "fotos": ["sala-3", "sala-1", "sala-2"] },
+    "varanda": { "texto": "Fechada com vidro tipo reiki. Cabe mesa de refeição e rede.", "fotos": ["varanda-1"] },
+    "lavabo": { "texto": "Com janela e bancada de granito.", "fotos": ["lavabo-1"] },
+    "cozinha": { "texto": "Armários planejados, duas cubas e bancada para refeições rápidas. Gás central com medição individual.", "fotos": ["cozinha-1", "cozinha-2"] },
+    "servico": { "texto": "Ao lado da cozinha, com janela ampla sobre o tanque e porta de entrada de serviço.", "fotos": [] },
+    "dependencia": { "texto": "Suíte de serviço, com armários e banheiro próprio.", "fotos": ["dependencia-1"] },
+    "banhoserv": { "texto": "Dentro do quarto de serviço, com janela.", "fotos": [] },
+    "suite1": { "texto": "Climatizada, com armário planejado, painel de TV e varanda própria.", "fotos": ["suite1-2", "suite1-1"] },
+    "escritorio": { "texto": "Varanda montada como canto de trabalho, com bancada em L e persianas.", "fotos": ["escritorio-1", "escritorio-2"] },
+    "banho1": { "texto": "Água quente por aquecimento central.", "fotos": [] },
+    "suite2": { "texto": "Climatizada, com dois armários, bancada de trabalho e vista para a piscina.", "fotos": ["suite2-1", "suite2-2"] },
+    "varanda2": { "texto": "Envidraçada, de frente para a área verde e a piscina.", "fotos": ["vista-piscina", "varanda2-1", "varanda2-2"] },
+    "banho2": { "texto": "Box de canto, bancada de granito e água quente por aquecimento central.", "fotos": ["banho2-1"] },
+    "suite3": { "texto": "Climatizada, com armário planejado e varanda própria.", "fotos": ["suite3-1", "suite3-2", "suite3-3"] },
+    "varanda3": { "texto": "Também fechada com vidro.", "fotos": [] },
+    "banho3": { "texto": "Box de vidro, bancada de granito e água quente por aquecimento central.", "fotos": ["banho3-1"] },
+    "corredor": { "texto": "Liga a sala de jantar às três suítes.", "fotos": [] }
+  },
+  "roteiro": ["sala", "varanda", "suite1", "escritorio", "suite2", "varanda2", "suite3", "cozinha"],
+  "predio": [
+    { "nome": "Piscina de adulto e infantil", "fotos": ["piscina-3", "piscina-1", "piscina-2"] },
+    { "nome": "Academia em dois andares", "fotos": ["academia-5", "academia-4", "academia-1", "academia-2", "academia-3"] },
+    { "nome": "Espaço gourmet climatizado", "fotos": ["gourmet-2", "gourmet-1"] },
+    { "nome": "Salão de festas climatizado", "fotos": ["festas-2", "festas-1", "festas-3"] },
+    { "nome": "Churrasqueira com apoio e cervejeira", "fotos": ["churrasqueira-2", "churrasqueira-1"] },
+    { "nome": "Brinquedoteca", "fotos": ["brinquedoteca-1"] },
+    { "nome": "Parquinho", "fotos": ["parquinho-1"] },
+    { "nome": "Hall de entrada", "fotos": ["predio-hall"] }
+  ],
+  "ficha": [
+    { "grupo": "Apartamento", "itens": ["Nascente, 135 m² de área privativa", "Sala em 2 ambientes e lavabo", "3 suítes climatizadas", "Varandas em todos os ambientes, com envidraçamento tipo reiki", "Aquecimento central de água nos banheiros das suítes", "Gás central individualizado", "Cozinha e área de serviço", "Dependência completa, com quarto e banheiro"] },
+    { "grupo": "Garagem", "itens": ["3 vagas cobertas", "Instalação para carregador de carro elétrico, homologada (AVCB) e ligada à conta de energia da unidade", "Vagas para visitantes"] },
+    { "grupo": "Prédio", "itens": ["Torre única, 2 apartamentos por andar, 3 elevadores", "Fachada 100% pastilhada", "Portaria 24 horas e circuito interno de câmeras", "Sauna, além das áreas mostradas acima"] },
+    { "grupo": "Localização", "itens": ["Horto Florestal, em rua com segurança 24 horas", "Acesso fácil a Brotas, Vasco da Gama e Avenida Juracy Magalhães", "Perto de supermercados, restaurantes, escolas, farmácias, academias, laboratórios e centros médicos"] }
+  ]
+}

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Painel de vendas</title>
+<link rel="stylesheet" href="/css/painel.css">
+<script type="module" src="/js/painel.js"></script>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>Painel de vendas</h1>
+  <label>Acesso<input name="acesso" autocomplete="username" placeholder="Deixe vazio se for a administração"></label>
+  <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+  <p class="erro" role="alert" hidden></p>
+  <button>Entrar</button>
+</form>
+<div id="app" hidden>
+  <header><h1>Painel de vendas</h1><span id="quem"></span><select id="imovel" aria-label="Imóvel"></select><a id="ver" target="_blank" rel="noopener">Abrir visita</a><button id="sair">Sair</button></header>
+  <main>
+    <section><h2>Do clique à venda</h2><ol id="funil"></ol></section>
+    <section><h2>Cômodos mais vistos</h2><ul id="comodos"></ul></section>
+    <section class="cheia"><div class="linha"><h2>Contatos</h2><select id="etapa" aria-label="Filtrar por etapa"></select><a id="csv" href="/api/painel/contatos.csv">Baixar planilha</a></div><div id="contatos"></div></section>
+    <section class="cheia" id="s-clientes" hidden><h2>Clientes</h2><p>Cada cliente entra com o próprio acesso e vê só os contatos dos imóveis dele.</p><div id="clientes"></div>
+      <form id="novo"><label>Nome do cliente<input name="nome" required maxlength="80"></label><label>Webhook (opcional)<input name="webhook" type="url" placeholder="https://"></label><fieldset><legend>Imóveis</legend><div id="escolha"></div></fieldset><button>Criar acesso</button></form><p id="senha" role="status" hidden></p></section>
+  </main>
+</div>
+</body>
+</html>

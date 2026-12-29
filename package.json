@@ -1,0 +1,13 @@
+{
+  "name": "visita-virtual-apartamentos",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Visita virtual 3D de imóveis com captação de contatos e painel de vendas",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "assar": "node ferramentas/assar-luz.mjs"
+  },
+  "devDependencies": { "three": "0.188.0", "three-mesh-bvh": "0.10.1" }
+}

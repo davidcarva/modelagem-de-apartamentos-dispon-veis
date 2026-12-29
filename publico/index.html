@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{titulo}}</title>
+<meta name="description" content="{{descricao}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{titulo}}">
+<meta property="og:description" content="{{descricao}}">
+<meta property="og:image" content="{{capa}}">
+<meta property="og:url" content="{{url}}">
+<meta name="theme-color" content="#ebeae7">
+<link rel="preload" href="/fontes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<script type="importmap" nonce="{{nonce}}">{"imports":{"three":"/vendor/three.min.js"}}</script>
+<script type="module" src="/js/site.js"></script>
+</head>
+<body data-imovel="{{slug}}">
+<header class="abre">
+  <div class="abre-texto">
+    <h1>{{titulo}}</h1>
+    <ul class="fatos" id="fatos"></ul>
+    <div class="acoes">
+      <button class="bt bt-ocre" id="bt-entrar" disabled>Entrar no apartamento</button>
+      <a class="bt bt-linha" href="#agendar">Agendar visita</a>
+    </div>
+    <p class="dica">Arraste a maquete para girar. Clique em um cômodo para entrar nele.</p>
+  </div>
+  <div class="palco" id="palco">
+    <canvas id="tela" tabindex="0" aria-label="Maquete 3D do apartamento"></canvas>
+    <div class="rotulos" id="rotulos"></div>
+    <div class="carga" id="carga" role="status"><span>Montando o apartamento</span><i><b id="barra"></b></i></div>
+    <div class="hud" id="hud" hidden>
+      <div class="hud-topo">
+        <strong id="nome-comodo" aria-live="polite"></strong>
+        <div class="hud-acoes">
+          <button class="mini mini-ocre" id="h-agendar">Agendar visita</button>
+          <button class="mini" id="h-sair">Sair do 3D</button>
+        </div>
+        <div class="troca chama" id="troca" role="group" aria-label="Móveis do apartamento"><button data-n="0" aria-pressed="true">Atual</button><button data-n="2" aria-pressed="false">Sem nada</button></div>
+      </div>
+      <p class="legenda" id="legenda" hidden></p>
+      <p class="ajuda" id="ajuda"></p>
+      <div class="hud-base">
+        <div class="mapa" id="mapa"></div>
+        <div class="hud-botoes">
+          <button class="mini" id="h-foto">Ver foto real</button>
+          <button class="mini" id="h-reforma" aria-expanded="false" aria-controls="reforma">Piso e parede</button>
+          <button class="mini" id="h-guia">Visita guiada</button>
+          <button class="mini" id="h-maquete">Maquete</button>
+        </div>
+      </div>
+      <aside class="reforma" id="reforma" hidden aria-label="Piso e parede">
+        <div class="ref-topo"><h2>Piso e parede</h2><button class="fecha" id="r-fecha">Fechar</button></div>
+        <div id="r-opcoes"></div>
+        <fieldset><legend>Aplicar em</legend><div class="segmento" id="r-onde"><button data-o="1" aria-pressed="true">Este cômodo</button><button data-o="" aria-pressed="false">Tudo</button></div></fieldset>
+        <button class="leve" id="r-limpa">Voltar ao original</button>
+        <p class="ref-nota">Simulação ilustrativa. Obra de verdade depende de projeto e das regras do condomínio.</p>
+        <button class="mini mini-ocre" id="r-envia">Agendar com esta reforma</button>
+      </aside>
+      <figure class="foto-lado" id="foto-lado" hidden><button class="fecha" id="fl-fecha" aria-label="Fechar foto">Fechar</button><img alt=""><figcaption></figcaption></figure>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="comodos" aria-labelledby="t-comodos">
+    <h2 id="t-comodos">Escolha um cômodo na planta</h2>
+    <div class="comodos-grade">
+      <div class="planta-lado"><div class="planta" id="planta"></div><p class="nota">Planta aproximada, desenhada a partir das fotos. Confira as medidas na visita.</p></div>
+      <div class="ficha-comodo" id="ficha-comodo" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="predio" aria-labelledby="t-predio">
+    <h2 id="t-predio">O prédio</h2>
+    <div class="predio-grade" id="predio"></div>
+  </section>
+
+  <section class="dados" aria-labelledby="t-dados">
+    <h2 id="t-dados">Ficha do imóvel</h2>
+    <div class="dados-grade"><div id="ficha"></div><div class="custos" id="custos"></div></div>
+  </section>
+
+  <section class="agendar" id="agendar" aria-labelledby="t-agendar">
+    <div class="agendar-dentro">
+      <div><h2 id="t-agendar">Agende sua visita</h2><p>Conte quando você pode ir. A resposta chega pelo WhatsApp.</p></div>
+      <form id="form" novalidate>
+        <label>Nome<input name="nome" autocomplete="name" required maxlength="80"></label>
+        <label>WhatsApp com DDD<input name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="71 90000-0000" required maxlength="30"></label>
+        <label>E-mail (opcional)<input name="email" type="email" autocomplete="email" maxlength="120"></label>
+        <label>Melhor horário<select name="quando"><option value="">Tanto faz</option><option>Manhã de semana</option><option>Tarde de semana</option><option>Sábado</option></select></label>
+        <label>Como pretende pagar<select name="pagamento"><option value="">Prefiro conversar</option><option>À vista</option><option>Financiamento</option></select></label>
+        <label>Quando quer se mudar<select name="prazo"><option value="">Ainda não sei</option><option>Em até 3 meses</option><option>De 3 a 6 meses</option><option>Depois de 6 meses</option></select></label>
+        <label class="larga">Pergunta ou recado (opcional)<textarea name="mensagem" rows="3" maxlength="800"></textarea></label>
+        <label class="arapuca" aria-hidden="true">Site<input name="site" tabindex="-1" autocomplete="off"></label>
+        <label class="aceite larga"><input type="checkbox" name="aceite"><span>Autorizo o uso destes dados e dos cômodos que visitei nesta página para responder ao meu pedido. Posso pedir a exclusão quando quiser.</span></label>
+        <p class="leva larga" id="leva" hidden></p>
+        <p class="erro larga" id="erro" role="alert" hidden></p>
+        <button class="bt bt-ocre larga" type="submit">Agendar visita</button>
+      </form>
+      <div class="feito" id="feito" tabindex="-1" hidden></div>
+    </div>
+  </section>
+</main>
+<footer class="rodape"><p id="resp"></p><p>A visita 3D é uma reconstrução ilustrativa. Medidas, acabamentos e vista externa podem variar. Confirme na visita o que fica no imóvel.</p></footer>
+<dialog class="ampliada" id="ampliada"><button class="fecha" aria-label="Fechar">Fechar</button><img alt=""><div class="amp-nav"><button data-d="-1">Anterior</button><span></span><button data-d="1">Próxima</button></div></dialog>
+<noscript><p class="semjs">Ative o JavaScript para ver a visita em 3D.</p></noscript>
+</body>
+</html>

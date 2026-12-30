@@ -15,12 +15,12 @@
     "dependencia": { "texto": "Suíte de serviço, com armários e banheiro próprio.", "fotos": ["dependencia-1"] },
     "banhoserv": { "texto": "Dentro do quarto de serviço, com janela.", "fotos": [] },
     "suite1": { "texto": "Climatizada, com armário planejado, painel de TV e varanda própria.", "fotos": ["suite1-2", "suite1-1"] },
-    "escritorio": { "texto": "Varanda montada como canto de trabalho, com bancada em L e persianas.", "fotos": ["escritorio-1", "escritorio-2"] },
+    "escritorio": { "texto": "Varanda montada como canto de trabalho, com bancada em L e persianas.", "fotos": ["escritorio-2", "escritorio-1"] },
     "banho1": { "texto": "Água quente por aquecimento central.", "fotos": [] },
-    "suite2": { "texto": "Climatizada, com dois armários, bancada de trabalho e vista para a piscina.", "fotos": ["suite2-1", "suite2-2"] },
+    "suite2": { "texto": "Climatizada, com dois armários, bancada de trabalho e vista para a piscina.", "fotos": ["suite2-2", "suite2-1"] },
     "varanda2": { "texto": "Envidraçada, de frente para a área verde e a piscina.", "fotos": ["vista-piscina", "varanda2-1", "varanda2-2"] },
     "banho2": { "texto": "Box de canto, bancada de granito e água quente por aquecimento central.", "fotos": ["banho2-1"] },
-    "suite3": { "texto": "Climatizada, com armário planejado e varanda própria.", "fotos": ["suite3-1", "suite3-2", "suite3-3"] },
+    "suite3": { "texto": "Climatizada, com armário planejado e varanda própria.", "fotos": ["suite3-2", "suite3-1", "suite3-3"] },
     "varanda3": { "texto": "Também fechada com vidro.", "fotos": [] },
     "banho3": { "texto": "Box de vidro, bancada de granito e água quente por aquecimento central.", "fotos": ["banho3-1"] },
     "corredor": { "texto": "Liga a sala de jantar às três suítes.", "fotos": [] }
@@ -41,5 +41,16 @@
     { "grupo": "Garagem", "itens": ["3 vagas cobertas", "Instalação para carregador de carro elétrico, homologada (AVCB) e ligada à conta de energia da unidade", "Vagas para visitantes"] },
     { "grupo": "Prédio", "itens": ["Torre única, 2 apartamentos por andar, 3 elevadores", "Fachada 100% pastilhada", "Portaria 24 horas e circuito interno de câmeras", "Sauna, além das áreas mostradas acima"] },
     { "grupo": "Localização", "itens": ["Horto Florestal, em rua com segurança 24 horas", "Acesso fácil a Brotas, Vasco da Gama e Avenida Juracy Magalhães", "Perto de supermercados, restaurantes, escolas, farmácias, academias, laboratórios e centros médicos"] }
-  ]
+  ],
+  "tomadas": {
+    "sala-3": [10.0798, 1.2811, 12.9183, -0.7548, -0.124, 0.0266, 64.0948, 1.7778],
+    "sala-2": [12.9672, 1.3454, 10.8728, 1.5794, -0.0227, -0.0005, 71.7022, 1.7778],
+    "varanda-1": [13.7783, 1.4595, 9.0858, 3.551, -0.0326, -0.0101, 62.3773, 1.7778],
+    "cozinha-1": [4.15, 1.5043, 8.1131, -2.093, -0.0251, 0.0199, 53.6205, 1.7778],
+    "suite2-2": [6.7118, 1.4052, 4.5812, 3.3968, -0.2358, 0.0161, 97.0209, 1],
+    "suite1-2": [9.179, 1.2795, 2.9261, -1.1735, 0.0326, -0.0376, 70.255, 1.7778],
+    "suite3-2": [12.7634, 1.4332, 5.0723, 2.5081, -0.1906, 0.0009, 94.6668, 1],
+    "escritorio-2": [14.4639, 1.0964, 4.5838, 0.4832, -0.0322, -0.0093, 66.3024, 1.7778],
+    "lavabo-1": [10.955, 1.389, 7.745, -2.043, -0.043, -0.004, 88.412, 0.5625]
+  }
 }

@@ -24,6 +24,8 @@ img{display:block;max-width:100%}
 .dica{margin-top:22px;color:var(--cinza);font-size:.94rem;max-width:34ch}
 .palco{position:absolute;inset:0;overflow:hidden}
 #tela{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;outline-offset:-4px}#tela:active{cursor:grabbing}
+.passagem{position:fixed;inset:0;z-index:60;overflow:hidden;background:var(--gelo)}.passagem:has(img){background:none}.passagem img{position:absolute;left:50%;top:50%;max-width:none;transform:translate(-50%,-50%)}.passagem canvas{width:100%;height:100%}
+.ir-agendar{display:none}
 .rotulos{position:absolute;inset:0;pointer-events:none}
 .rotulos button{position:absolute;left:0;top:0;pointer-events:auto;border:0;border-radius:3px;background:var(--grafite);color:#fff;font-size:.82rem;font-weight:560;padding:5px 9px;white-space:nowrap;opacity:.93}.rotulos button:hover{background:var(--carvalho);color:#fff}
 .carga{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;color:var(--cinza);pointer-events:none;transition:opacity .5s}.carga i{display:block;width:210px;height:6px;background:rgba(0,0,0,.1)}.carga b{display:block;height:100%;width:0;background:var(--carvalho-2);transition:width .3s}
@@ -43,7 +45,7 @@ body.preso{overflow:hidden}
 .troca{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:4px;padding:4px;background:var(--grafite);border-radius:4px}.troca button{border:0;background:none;color:#fff;min-height:48px;min-width:132px;padding:0 20px;font-size:1.1rem;font-weight:620;border-radius:3px}.troca button:hover{background:var(--grafite-2)}.troca button[aria-pressed=true]{background:#fff;color:var(--tinta)}
 .troca.chama button[aria-pressed=false]{background:var(--carvalho);animation:chama 1.8s ease-in-out infinite}@keyframes chama{50%{background:var(--carvalho-2);box-shadow:0 0 0 5px rgba(255,255,255,.4)}}
 .ajuda,.legenda{position:absolute;left:50%;transform:translateX(-50%);background:rgba(52,56,58,.92);color:#fff;padding:10px 16px;border-radius:3px;text-align:center;width:max-content;max-width:min(88vw,520px)}
-.ajuda{top:42%;transition:opacity .5s}.legenda{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);font-size:1.05rem}
+.ajuda:empty{display:none}.ajuda{top:42%;transition:opacity .5s}.legenda{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 66px);font-size:1.05rem}
 .desfaz{border:0;background:none;color:#fff;text-decoration:underline;font-weight:600;min-height:32px;padding:0 6px}
 .foto-lado{position:absolute;right:14px;top:76px;width:min(44vw,540px);background:#fff;padding:8px;border-radius:3px;pointer-events:auto;color:var(--tinta)}.foto-lado img{width:100%;max-height:calc(100dvh - 250px);object-fit:contain;background:var(--nevoa)}.foto-lado figcaption{font-size:.9rem;padding:8px 4px 2px;color:var(--cinza)}
 .fecha{border:0;background:var(--grafite);color:#fff;border-radius:3px;min-height:40px;padding:0 14px;font-weight:560}.foto-lado .fecha{position:absolute;right:14px;top:14px}
@@ -105,5 +107,13 @@ input[aria-invalid=true]{box-shadow:0 0 0 3px var(--carvalho-2)}
   .grupo{grid-template-columns:1fr}form{grid-template-columns:minmax(0,1fr)}
   .hud-topo strong{font-size:1rem;padding:11px 12px}.mini{padding:0 11px;font-size:.9rem}.hud-botoes{max-width:230px}.rotulos button{font-size:.72rem;padding:3px 6px}
   .legenda{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px)}
+}
+/* visita no celular: só caminhar, tirar os móveis e sair; o resto fica na página */
+@media (max-width:700px),(pointer:coarse) and (max-height:500px){
+  .hud-base,#h-agendar,.imersivo .legenda,.imersivo .reforma,.imersivo .foto-lado{display:none}
+  .hud-topo{flex-wrap:nowrap}.hud-topo strong{font-size:1rem;padding:11px 13px}.hud-topo .mini{padding:0 15px;font-size:.96rem}
+  .hud .troca{position:absolute;left:50%;top:auto;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;width:min(calc(100% - 28px),380px)}.troca button{flex:1;min-width:0;min-height:54px}
+  .ajuda{top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 78px)}
+  .ir-agendar{display:flex;position:fixed;z-index:20;left:14px;right:14px;bottom:max(14px,env(safe-area-inset-bottom));box-shadow:0 4px 18px rgba(0,0,0,.28);transition:transform .3s,visibility .3s}.ir-agendar.longe{transform:translateY(160%);visibility:hidden}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}

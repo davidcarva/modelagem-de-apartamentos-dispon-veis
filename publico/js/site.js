@@ -34,13 +34,11 @@ function desenharPlanta(alvo, aoEscolher, curto) {
   alvo.append(svg); return { marcar(id) { svg.querySelectorAll('.c').forEach(e => { const o = e.dataset.id === id; e.classList.toggle('on', o); if (!curto) e.setAttribute('aria-pressed', o); }); }, svg, s, renderizada(u) { fundo.setAttribute('href', u); svg.classList.add('viva'); } };
 }
 const planta = desenharPlanta($('#planta'), escolher);
-let mostra = () => []; // foto que está à vista na ficha do cômodo
 function escolher(id) {
-  mostra = () => [];
   planta.marcar(id); const d = I.comodos[id] || { texto: '', fotos: [] }, F = $('#ficha-comodo'); F.replaceChildren(el('h3', { textContent: nome(id) }), el('p', { textContent: d.texto }));
-  if (d.fotos.length) { let i = 0; const g = im(d.fotos[0], 'Foto: ' + nome(id)); mostra = () => [d.fotos[i], g]; const b = el('button', { className: 'grande', onclick: () => ampliar(d.fotos, i, nome(id)), at: { 'aria-label': 'Ampliar foto' } }, g), ts = d.fotos.map((f, k) => el('button', { onclick: () => { i = k; g.src = `${base}fotos/${f}.webp`; ts.forEach((t, q) => t.setAttribute('aria-current', q === k)); }, at: { 'aria-current': k === 0, 'aria-label': 'Foto ' + (k + 1) } }, im(f, '', true))); F.append(b); if (ts.length > 1) F.append(el('div', { className: 'tiras' }, ...ts)); }
+  if (d.fotos.length) { let i = 0; const g = im(d.fotos[0], 'Foto: ' + nome(id)), b = el('button', { className: 'grande', onclick: () => ampliar(d.fotos, i, nome(id)), at: { 'aria-label': 'Ampliar foto' } }, g), ts = d.fotos.map((f, k) => el('button', { onclick: () => { i = k; g.src = `${base}fotos/${f}.webp`; ts.forEach((t, q) => t.setAttribute('aria-current', q === k)); }, at: { 'aria-current': k === 0, 'aria-label': 'Foto ' + (k + 1) } }, im(f, '', true))); F.append(b); if (ts.length > 1) F.append(el('div', { className: 'tiras' }, ...ts)); }
   else F.append(el('p', { className: 'semfoto', textContent: 'Ainda não há foto deste cômodo. No 3D ele aparece como sugestão, sem confirmação do que existe no local.' }));
-  F.append(el('button', { className: 'bt bt-azul', textContent: 'Ver em 3D', onclick: () => entrar3D(id, ...mostra()) }));
+  F.append(el('button', { className: 'bt bt-azul', textContent: 'Ver em 3D', onclick: () => entrar3D(id) }));
 }
 escolher('sala');
 for (const p of I.predio) $('#predio').append(el('button', { onclick: () => ampliar(p.fotos, 0, p.nome) }, im(p.fotos[0], '', false), p.nome, el('span', { textContent: p.fotos.length > 1 ? p.fotos.length + ' fotos' : '1 foto' })));
@@ -53,46 +51,40 @@ const passaAmp = d => { ampI = (ampI + d + ampL.length) % ampL.length; mostrarAm
 const palco = $('#palco'), hud = $('#hud'), rot = $('#rotulos'); let V = null, atual = null, guia = null, ajudou = false;
 const mapa = desenharPlanta($('#mapa'), id => { pararGuia(); V?.irPara(id); }, true), seta = mapa.s('path', { d: 'M0,-.62 L.4,.42 L0,.2 L-.4,.42 Z', fill: '#b0271f', stroke: '#fff', 'stroke-width': .08, 'pointer-events': 'none' }); mapa.svg.append(seta);
 const ROT = [['sala', 'Sala'], ['varanda', 'Varanda'], ['suite1', 'Suíte 1'], ['suite2', 'Suíte 2'], ['suite3', 'Suíte 3'], ['cozinha', 'Cozinha']].map(([id, t]) => { const c = P.comodos.find(c => c.id === id); return c && [id, t, c.sonda[0], c.sonda[2]]; }).filter(Boolean).map(([id, t, x, z]) => [el('button', { textContent: t, onclick: () => entrar3D(id) }), x, z]);
-rot.append(...ROT.map(r => r[0])); rot.hidden = true;
+rot.append(...ROT.map(r => r[0])); rot.classList.add('fora');
 try {
   V = await criarVisita({
     tela: $('#tela'), planta: P, base, aoCarregar: v => { $('#barra').style.width = v * 100 + '%'; },
     aoTrocarComodo: id => { atual = id; $('#nome-comodo').textContent = id ? nome(id) : 'Maquete'; mapa.marcar(id); $('#h-foto').disabled = !id || !I.comodos[id]?.fotos.length; $('#h-maquete').textContent = id ? 'Maquete' : 'Voltar para dentro'; if (id) { visitados.set(id, (visitados.get(id) || 0) + 1); evento('comodo', id); } if (id && !ref.hidden) opcoes(); if (!$('#foto-lado').hidden) id && I.comodos[id]?.fotos.length ? fotoLado() : $('#foto-lado').hidden = true; },
-    aoMover: (st) => { const m = st.modo === 'maquete'; rot.hidden = !m; if (m && V) for (const [b, x, z] of ROT) { const [a, c] = V.projetar(x, .9, z); b.style.transform = `translate(${a}px,${c}px) translate(-50%,-50%)`; } seta.style.display = st.modo === 'dentro' ? '' : 'none'; seta.setAttribute('transform', `translate(${st.x.toFixed(2)},${st.z.toFixed(2)}) rotate(${(-st.yaw * 57.2958).toFixed(1)}) scale(1.25)`); }
+    aoMover: (st) => { const m = st.modo === 'maquete'; hud.inert = st.modo === 'transicao'; rot.classList.toggle('fora', !m); if (m && V) for (const [b, x, z] of ROT) { const [a, c] = V.projetar(x, .9, z); b.style.transform = `translate(${a}px,${c}px) translate(-50%,-50%)`; } seta.style.display = st.modo === 'dentro' ? '' : 'none'; seta.setAttribute('transform', `translate(${st.x.toFixed(2)},${st.z.toFixed(2)}) rotate(${(-st.yaw * 57.2958).toFixed(1)}) scale(1.25)`); }
   });
   { const c = V.retratoPlanta(1440, ...QP).toDataURL('image/webp', .9); planta.renderizada(c); mapa.renderizada(c); }
   V.aoClicarComodo = id => entrar3D(id); V.aoTirar = ({ item, nome }) => { opcoes(); const a = $('#ajuda'); a.replaceChildren(nome + ' fora. ', el('button', { className: 'desfaz', textContent: 'Desfazer', onclick: () => { V.devolver(item); opcoes(); a.style.opacity = 0; } })); a.style.opacity = 1; clearTimeout(a._t); a._t = setTimeout(() => a.style.opacity = 0, 5000); }; window.visita = V; $('#carga').style.opacity = 0; $('#bt-entrar').disabled = false;
 } catch (e) { console.error(e); $('#carga').replaceChildren('Este aparelho não conseguiu abrir o 3D. As fotos e a planta continuam disponíveis abaixo.'); $('#bt-entrar').remove(); }
 new IntersectionObserver(([e]) => { if (V && !V.imersivo) V.pausar(!e.isIntersecting); }).observe(palco);
 
-// passagem: a foto cresce até encher a tela, o 3D se apronta atrás dela no mesmo ângulo e a foto se dissolve nele
-const cel = matchMedia('(max-width:700px),(pointer:coarse) and (max-height:500px)'), quieto = matchMedia('(prefers-reduced-motion:reduce)').matches, pas = $('#passagem'), esp = ms => new Promise(r => setTimeout(r, ms)), quadro = () => new Promise(r => requestAnimationFrame(r)); let vez = 0;
-const some = (e, ms) => e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: quieto ? 150 : ms, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => { });
-async function cobrir(foto, de) {
-  const W = innerWidth, H = innerHeight, A = { duration: quieto ? 1 : 620, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' }, r = (de || palco).getBoundingClientRect(), dur = { duration: 260, easing: 'ease-out', fill: 'both' };
-  if (!foto) { pas.replaceChildren(); pas.hidden = false; await pas.animate([{ opacity: 0 }, { opacity: 1 }], dur).finished; return; }
-  const g = el('img', { src: `${base}fotos/${foto}.webp`, alt: '' }); await Promise.race([g.decode().catch(() => { }), esp(2500)]); if (!g.naturalWidth) return cobrir();
-  const w = g.naturalWidth, h = g.naturalHeight, cheia = Math.max(W / w, H / h), k = Math.max(r.width / w, r.height / h) / cheia; g.style.width = w * cheia + 'px'; g.style.height = h * cheia + 'px'; pas.replaceChildren(g); pas.hidden = false;
-  const p = v => v.toFixed(1) + 'px', corte = q => `inset(${q.map(p).join(' ')})`; if (!de) pas.animate([{ opacity: 0 }, { opacity: 1 }], dur);
-  g.animate([{ transform: `translate(-50%,-50%) translate(${p(r.x + r.width / 2 - W / 2)},${p(r.y + r.height / 2 - H / 2)}) scale(${k})` }, { transform: 'translate(-50%,-50%) translate(0px,0px) scale(1)' }], A);
-  await pas.animate([{ clipPath: corte([r.top, W - r.right, H - r.bottom, r.left]) }, { clipPath: corte([0, 0, 0, 0]) }], A).finished;
-}
-async function entrar3D(id, foto, de) {
-  if (!V || !pas.hidden) return; id ||= 'sala'; V.pausar(false); if (V.imersivo && V.estado.modo === 'dentro') return V.irPara(id);
-  const F = I.comodos[id]?.fotos || [], T = I.tomadas || {}; foto ||= F.find(f => T[f]) || F[0]; const eu = ++vez; V.segura = true; await cobrir(foto, de); if (eu !== vez) return;
-  if (!V.imersivo) { V.imersivo = true; palco.classList.add('imersivo'); document.body.classList.add('preso'); hud.hidden = false; history.pushState({ v: 1 }, ''); evento('entrou'); }
-  await quadro(); await quadro(); if (eu !== vez) return; foto && T[foto] ? V.entrarNaFoto(T[foto], id) : V.entrar(id, true); $('#tela').focus({ preventScroll: true });
-  const t0 = performance.now(); do { await quadro(); } while (eu === vez && performance.now() - t0 < 2500 && !(V.assentou() && performance.now() - t0 > 260)); if (eu !== vez) return;
-  setTimeout(() => V.soltarFoto(), quieto ? 0 : 650); await some(pas, 1000); if (eu !== vez) return; pas.hidden = true; pas.getAnimations().forEach(a => a.cancel()); V.segura = false; ajudar();
+// a câmera sai de onde a maquete está na página e desce num voo só até a altura dos olhos; na saída, faz o caminho de volta
+const cel = matchMedia('(max-width:700px),(pointer:coarse) and (max-height:500px)'), pas = $('#passagem'), aVista = r => r.bottom > 90 && r.top < innerHeight - 90; let saindo = false;
+const imergir = v => { V.imersivo = v; palco.classList.toggle('imersivo', v); document.body.classList.toggle('preso', v); };
+function entrar3D(id) {
+  if (!V || V.estado.modo === 'transicao') return; id ||= 'sala'; V.pausar(false); if (V.imersivo && V.estado.modo === 'dentro') return V.irPara(id);
+  const novo = !V.imersivo, r = palco.getBoundingClientRect(), v = novo && aVista(r); hud.hidden = true;
+  V.voar(id, v ? r : null, () => { if (!novo) return; imergir(true); history.pushState({ v: 1 }, ''); evento('entrou'); if (!v) palco.animate([{ opacity: 0 }, { opacity: 1 }], 180); }, () => { hud.hidden = false; $('#tela').focus({ preventScroll: true }); ajudar(); });
 }
 function ajudar() {
-  if (!ajudou) { ajudou = true; const a = $('#ajuda'); a.textContent = cel.matches || matchMedia('(pointer: coarse)').matches ? 'Toque no chão para andar. Arraste para olhar em volta.' : 'Arraste para olhar em volta. Clique onde quer ir, use W A S D, as setas ou a roda do mouse. Shift anda mais rápido.'; const some = () => { a.style.opacity = 0; }; setTimeout(() => { if (!$('#troca').classList.contains('chama')) return some(); a.textContent = 'Toque em “Sem nada” e veja o apartamento vazio'; a.style.opacity = 1; setTimeout(some, 6000); }, 6500); $('#tela').addEventListener('pointerdown', () => setTimeout(some, 900), { once: true }); }
+  if (!ajudou) { ajudou = true; const a = $('#ajuda'); a.textContent = cel.matches || matchMedia('(pointer: coarse)').matches ? 'Toque no chão para andar. Arraste para olhar em volta.' : 'Arraste para olhar em volta. Clique onde quer ir, use W A S D, as setas ou a roda do mouse. Shift anda mais rápido.'; const some = () => { a.style.opacity = 0; }; setTimeout(() => { if (!$('#troca').classList.contains('chama')) return some(); a.textContent = 'Toque em “Sem móveis” e veja o apartamento vazio'; a.style.opacity = 1; setTimeout(some, 6000); }, 6500); $('#tela').addEventListener('pointerdown', () => setTimeout(some, 900), { once: true }); }
 }
-function sair3D(volta = true) { if (!V.imersivo) return; vez++; V.segura = false; pas.getAnimations().forEach(a => a.cancel()); { const eu = vez; pas.replaceChildren(V.copia()); pas.hidden = false; some(pas, 420).then(() => { if (eu === vez) { pas.hidden = true; pas.getAnimations().forEach(a => a.cancel()); } }); } $('#ir-agendar').hidden = false; pararGuia(); V.imersivo = false; palco.classList.remove('imersivo'); document.body.classList.remove('preso'); hud.hidden = true; $('#foto-lado').hidden = true; abrirReforma(false); const rr = V.resumoReforma(); $('#leva').hidden = !rr; $('#leva').textContent = rr && 'Vai junto a reforma que você montou: ' + rr + '.'; V.maquete(); if (volta && history.state?.v) history.back(); }
+function sair3D(volta = true, direto) {
+  if (!V.imersivo || saindo) return; saindo = true; hud.animate([{ opacity: 1 }, { opacity: 0 }], 160).finished.catch(() => { }).then(() => { if (saindo || !V.imersivo) hud.hidden = true; }); $('#ir-agendar').hidden = false; pararGuia(); $('#foto-lado').hidden = true; abrirReforma(false); const rr = V.resumoReforma(); $('#leva').hidden = !rr; $('#leva').textContent = rr && 'Vai junto a reforma que você montou: ' + rr + '.'; if (volta && history.state?.v) history.back();
+  imergir(false); const r = palco.getBoundingClientRect(), v = aVista(r); imergir(true); // mede onde a maquete vai pousar na página
+  const fim = () => { palco.classList.remove('saindo'); imergir(false); saindo = false; };
+  if (v && !direto && V.estado.modo !== 'maquete') { palco.classList.add('saindo'); V.subir(r, fim); }
+  else { pas.replaceChildren(V.copia()); pas.hidden = false; fim(); V.maquete(); V.medir(); pas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' }).finished.catch(() => { }).then(() => pas.hidden = true); }
+}
 addEventListener('popstate', () => V?.imersivo && sair3D(false)); addEventListener('keydown', e => { if (e.key === 'Escape' && V?.imersivo && !amp.open) sair3D(); });
 $('#bt-entrar').onclick = () => entrar3D('sala'); $('#h-sair').onclick = () => sair3D();
-$('#h-agendar').onclick = () => { sair3D(false); if (history.state?.v) history.replaceState(null, ''); $('#agendar').scrollIntoView(); $('#form').hidden || $('#form').nome.focus({ preventScroll: true }); evento('formulario'); };
-$('#h-maquete').onclick = () => { pararGuia(); $('#foto-lado').hidden = true; V.estado.modo === 'maquete' ? V.entrar(V.ultimo || 'sala') : (V.ultimo = atual, V.maquete()); };
+$('#h-agendar').onclick = () => { sair3D(false, true); if (history.state?.v) history.replaceState(null, ''); $('#agendar').scrollIntoView(); $('#form').hidden || $('#form').nome.focus({ preventScroll: true }); evento('formulario'); };
+$('#h-maquete').onclick = () => { pararGuia(); $('#foto-lado').hidden = true; V.estado.modo === 'maquete' ? V.entrar(V.ultimo || 'sala') : (V.ultimo = atual, V.subir()); };
 { const v = new Set(), o = new IntersectionObserver(L => { for (const e of L) v[e.isIntersecting ? 'add' : 'delete'](e.target); $('#ir-agendar').classList.toggle('longe', v.size > 0); }); o.observe($('#agendar')); o.observe($('.acoes')); } // no celular, o botão fixo de agendar aparece depois da visita e some quando já há outro na tela
 // ── móveis e reforma
 const ref = $('#reforma'), marcaB = (g, f) => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', f(b))); let soAqui = true;
@@ -102,7 +94,7 @@ const tem = (p, sala) => { const c = P.comodos.find(c => c.id === sala); return 
 const am = {}; function amostra(mat) { return am[mat] ||= (() => { const g = textura(MAT[mat].tex, MAT[mat].esc, 1).image, c = document.createElement('canvas'); c.width = 120; c.height = 80; c.getContext('2d').drawImage(g, 0, 0, g.width * .6, g.height * .4, 0, 0, 120, 80); return c.toDataURL('image/jpeg', .8); })(); }
 function abrirReforma(v) { ref.hidden = !v; $('#h-reforma').setAttribute('aria-expanded', v); if (v) { pararGuia(); $('#foto-lado').hidden = true; opcoes(); } }
 // só duas opções, sempre à vista: como está hoje ou sem nada
-function trocar(n) { V.nivelar(n); marcaB($('#troca'), b => +b.dataset.n === n); $('#troca').classList.remove('chama'); if (n) evento('vazio'); }
+function trocar(n) { V.nivelar(n, true); marcaB($('#troca'), b => +b.dataset.n === n); $('#troca').classList.remove('chama'); if (n) evento('vazio'); }
 $('#troca').onclick = e => { if (e.target.dataset.n !== undefined && +e.target.dataset.n !== V.nivel()) trocar(+e.target.dataset.n); };
 $('#h-reforma').onclick = () => abrirReforma(ref.hidden); $('#r-fecha').onclick = () => abrirReforma(false);
 $('#r-onde').onclick = e => { if (e.target.dataset.o === undefined) return; soAqui = !!e.target.dataset.o; marcaB($('#r-onde'), b => b === e.target); };

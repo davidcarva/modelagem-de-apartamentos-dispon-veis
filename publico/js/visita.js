@@ -20,32 +20,32 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   const nc = new DataView(buf).getUint32(0, true), cab = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, nc))); let o = 4 + nc; const partes = cab.partes.map(n => { const p = new Uint8Array(buf, o, n); o += n; return p; });
   const G = montarCena(planta); aoCarregar(.6); await pausa();
   const mapaLuz = p => { const [w, h] = cab.mapa, d = new Uint8Array(w * h * 4); for (let i = 0, j = 0; i < p.length; i += 3, j += 4) { d[j] = p[i]; d[j + 1] = p[i + 1]; d[j + 2] = p[i + 2]; d[j + 3] = 255; } const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
-  const luz = [mapaLuz(partes[0]), mapaLuz(partes[2]), mapaLuz(partes[4])], uLuz = { value: luz[0] }, uPiso = { value: 0 };
+  const luz = [mapaLuz(partes[0]), mapaLuz(partes[2]), mapaLuz(partes[4])], uLuz = { value: luz[0] }, uLuzA = { value: luz[0] }, uMix = { value: 1 }, uPiso = { value: 0 };
   if (cab.mapa[0] !== G.mapa[0] || cab.mapa[1] !== G.mapa[1]) console.warn('A planta mudou depois do cálculo da luz. Rode: npm run assar');
 
   // ── materiais: luz pré-calculada (mapa ou por vértice) + reflexo do próprio cômodo
   const pmrem = new THREE.PMREMGenerator(render), vazia = new THREE.Scene(); vazia.background = new THREE.Color('#9a9a98');
   const sondaPadrao = pmrem.fromScene(vazia, 0, .1, 10, { size: 128 }).texture, sondas = {}, mats = new Map();
   const caixa = {}; for (const c of planta.comodos) { const xs = c.pol.map(p => p[0]), zs = c.pol.map(p => p[1]); caixa[c.id] = [new V3(Math.min(...xs), 0, Math.min(...zs)), new V3(Math.max(...xs), c.altura || planta.pe_direito, Math.max(...zs)), new V3(...c.sonda)]; } caixa.fora = [new V3(-50, -9, -50), new V3(50, 30, 50), new V3(0, 5, 0)];
-  function material(nome, sala, comMapa) {
-    const k = nome + '|' + sala + '|' + comMapa; if (mats.has(k)) return mats.get(k); const d = MAT[nome];
+  function material(nome, sala, comMapa, passa) { // passa: '' normal, 'cor' e 'casca' só enquanto o móvel some ou volta
+    const k = nome + '|' + sala + '|' + comMapa + (passa ? '|' + passa : ''); if (mats.has(k)) return mats.get(k); const d = MAT[nome];
     let m; if (d.emite) m = new THREE.MeshBasicMaterial({ color: new THREE.Color(...d.emite) }); else {
       m = new THREE.MeshStandardMaterial({ color: d.tex && !['tecido', 'matelasse'].includes(d.tex) ? '#fff' : d.cor, roughness: d.rug, metalness: d.met || 0, side: d.dupla ? THREE.DoubleSide : THREE.FrontSide, envMap: sondas[sala]?.texture || sondaPadrao });
       if (d.tex) m.map = textura(d.tex, d.esc, aniso); if (d.opac) { m.transparent = true; m.opacity = d.opac; m.depthWrite = false; if (d.vidro) m.side = THREE.FrontSide; }
       const [mn, mx, ps] = caixa[sala] || caixa.fora;
       m.onBeforeCompile = s => {
-        Object.assign(s.uniforms, { uLuz, uPiso, uMin: { value: mn }, uMax: { value: mx }, uPos: { value: ps } });
-        s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo;\n${comMapa ? 'attribute vec2 uvl; varying vec2 vUvl;' : 'attribute vec4 irr; varying vec3 vIrr;'}`)
-          .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMundo = position;\n${comMapa ? 'vUvl = uvl;' : `vIrr = irr.rgb * irr.rgb * ${cab.escala.toFixed(1)};`}`);
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; uniform vec3 uMin, uMax, uPos; uniform float uPiso;\n${comMapa ? 'uniform sampler2D uLuz; varying vec2 vUvl;' : 'varying vec3 vIrr;'}`)
+        Object.assign(s.uniforms, { uLuz, uLuzA, uMix, uPiso, uMin: { value: mn }, uMax: { value: mx }, uPos: { value: ps } });
+        s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo;\n${comMapa ? 'attribute vec2 uvl; varying vec2 vUvl;' : 'attribute vec4 irr; attribute vec4 irrA; uniform float uMix; varying vec3 vIrr;'}`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMundo = position;\n${comMapa ? 'vUvl = uvl;' : `vec3 li = mix( irrA.rgb, irr.rgb, uMix ); vIrr = li * li * ${cab.escala.toFixed(1)};`}`);
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; uniform vec3 uMin, uMax, uPos; uniform float uPiso;\n${comMapa ? 'uniform sampler2D uLuz, uLuzA; uniform float uMix; varying vec2 vUvl;' : 'varying vec3 vIrr;'}`)
           .replace('#include <clipping_planes_fragment>', comMapa || d.vidro ? '#include <clipping_planes_fragment>' : `#include <clipping_planes_fragment>
             if ( length( vViewPosition ) < mix( .2, .5, fract( sin( dot( floor( gl_FragCoord.xy ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) ) ) discard; // ao passar por um móvel ou porta, ele se desfaz perto da câmera`)
           .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
             { vec3 q = clamp( vMundo, uMin + .01, uMax - .01 ); vec3 iv = 1. / ( reflectVec + step( abs( reflectVec ), vec3( 1e-5 ) ) * 1e-4 ); vec3 a = ( uMax - q ) * iv, b = ( uMin - q ) * iv, m = max( a, b ); reflectVec = normalize( q + reflectVec * min( min( m.x, m.y ), m.z ) - uPos ); }`))
-          .replace('#include <lights_fragment_maps>', `vec3 luzAqui = ${comMapa ? `texture2D( uLuz, vUvl ).rgb; luzAqui *= luzAqui * ${cab.escala.toFixed(1)}` : (d.vidro ? 'vec3( .35 )' : 'vIrr')};
+          .replace('#include <lights_fragment_maps>', `vec3 luzAqui = ${comMapa ? `mix( texture2D( uLuzA, vUvl ).rgb, texture2D( uLuz, vUvl ).rgb, uMix ); luzAqui *= luzAqui * ${cab.escala.toFixed(1)}` : (d.vidro ? 'vec3( .35 )' : 'vIrr')};
             luzAqui = max( luzAqui, vec3( uPiso ) ); irradiance += luzAqui * PI; radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * mix( .3, 1., clamp( dot( luzAqui, vec3( .5 ) ), 0., 1. ) );`);
       }; m.customProgramCacheKey = () => 'v' + comMapa + !!d.vidro;
-    } m.userData.sala = sala; mats.set(k, m); return m;
+    } m.userData.sala = sala; if (passa) { m.transparent = true; m.userData.opac = d.opac || 1; if (passa === 'casca') m.colorWrite = false; } mats.set(k, m); return m;
   }
   // ── estrutura
   const grupos = { base: new THREE.Group(), teto: new THREE.Group(), movel: new THREE.Group(), fixo: new THREE.Group(), fora: new THREE.Group(), corte: new THREE.Group(), pele: new THREE.Group() }; Object.values(grupos).forEach(g => cena.add(g));
@@ -60,8 +60,8 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   const fixos = []; let ia = 0, ib = 0; const irr4 = (p, i, n) => { const a = new Uint8Array(n * 4); for (let q = 0; q < n; q++) { a[q * 4] = p[i + q * 3]; a[q * 4 + 1] = p[i + q * 3 + 1]; a[q * 4 + 2] = p[i + q * 3 + 2]; } return new THREE.BufferAttribute(a, 4, true); };
   for (const l of G.lotes) {
     const n = l.pos.length / 3, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(l.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(l.uv, 2)); g.setIndex(l.idx);
-    const a = irr4(partes[1], ia, n); ia += n * 3; g.setAttribute('irr', a); const m = new THREE.Mesh(g, material(l.mat, l.sala, false)); if (MAT[l.mat].opac) m.renderOrder = MAT[l.mat].vidro ? 2 : 1;
-    if (l.camada !== 'movel') { fixos.push([g, a, irr4(partes[3], ib, n), l.sala]); ib += n * 3; } m.userData.itens = l.itens; m.userData.idx = l.idx; if (l.itens.length && l.camada !== 'teto') pecas.push(m); if (l.camada === 'teto') lustres.push(m); grupos[{ movel: 'movel', fixo: 'fixo', teto: 'teto', obra: 'base' }[l.camada]].add(m);
+    const a = irr4(partes[1], ia, n); ia += n * 3; g.setAttribute('irr', a); g.setAttribute('irrA', a); const m = new THREE.Mesh(g, material(l.mat, l.sala, false)); if (MAT[l.mat].opac) m.renderOrder = MAT[l.mat].vidro ? 2 : 1;
+    if (l.camada !== 'movel') { fixos.push([g, a, irr4(partes[3], ib, n), l.sala]); ib += n * 3; } m.userData.itens = l.itens; m.userData.lote = [l.mat, l.sala]; m.userData.idx = l.idx; if (l.itens.length && l.camada !== 'teto') pecas.push(m); if (l.camada === 'teto') lustres.push(m); grupos[{ movel: 'movel', fixo: 'fixo', teto: 'teto', obra: 'base' }[l.camada]].add(m);
   }
   // ── topo das paredes na maquete
   let sombra; const PX = [...planta.contorno, ...planta.comodos.flatMap(c => c.pol)].map(p => p[0]), PZ = [...planta.contorno, ...planta.comodos.flatMap(c => c.pol)].map(p => p[1]), CX = (Math.min(...PX) + Math.max(...PX)) / 2, CZ = (Math.min(...PZ) + Math.max(...PZ)) / 2; // centro da planta
@@ -101,27 +101,57 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   const alt = 1.56, st = { modo: 'maquete', x: 0, z: 0, yaw: 0, pitch: -.06, comodo: null, rota: null, alvo: null, trans: null }, orb = { az: .55, pol: .72, dist: 28, cx: CX, cz: CZ - .2, gira: !quieto && !fraco }, teclas = {};
   let sujo = 3, ativo = true, larg = 1, altu = 1; const pedir = (n = 2) => { sujo = Math.max(sujo, n); };
   const comodoEm = (x, z) => { const c = planta.comodos.find(c => dentro(c.pol, x, z)); return c ? c.id : null; };
-  // tomada: começa na câmera exata da foto (altura, rolagem e abertura) e volta aos poucos para a de quem caminha
-  let tomada = null; const camInterior = () => { const k = tomada ? suave(tomada.k) : 0; cam.position.set(st.x, tomada ? lerp(alt, tomada.y, k) : alt, st.z); cam.rotation.set(st.pitch, st.yaw, tomada ? tomada.rola * k : 0); };
-  const camOrbita = () => { const s = Math.sin(orb.pol), f = cam.view?.enabled ? Math.max(1, 1.86 / cam.aspect) : Math.max(1, 1.22 / cam.aspect); cam.position.set(orb.cx + Math.sin(orb.az) * s * orb.dist * f, Math.cos(orb.pol) * orb.dist * f, orb.cz + Math.cos(orb.az) * s * orb.dist * f); cam.lookAt(orb.cx, orb.alvoY ?? 0, orb.cz); };
-  function mostrar(m) { const d = m === 'dentro'; grupos.teto.visible = grupos.fora.visible = grupos.pele.visible = d; grupos.corte.visible = !d; uPiso.value = d ? .02 : .3; grupos.movel.visible = nivel < 1; grupos.fixo.visible = nivel < 2; for (const m of lustres) m.visible = nivel < 2; }
+  const camInterior = () => { cam.position.set(st.x, alt, st.z); cam.rotation.set(st.pitch, st.yaw, 0); };
+  const DESLOCA = .205, recuo = (a, lado) => Math.max(1, (lado ? 1.86 : 1.22) / a); // na página larga, a maquete fica à direita do texto
+  const camOrbita = (f = recuo(cam.aspect, cam.view?.enabled)) => { const s = Math.sin(orb.pol); cam.position.set(orb.cx + Math.sin(orb.az) * s * orb.dist * f, Math.cos(orb.pol) * orb.dist * f, orb.cz + Math.cos(orb.az) * s * orb.dist * f); cam.lookAt(orb.cx, orb.alvoY ?? 0, orb.cz); };
+  function mostrar(m) { const d = m === 'dentro', nv = anima ? Math.min(anima.de, nivel) : nivel; grupos.teto.visible = grupos.fora.visible = grupos.pele.visible = d; grupos.corte.visible = !d; uPiso.value = d ? .02 : .3; grupos.movel.visible = nv < 1; grupos.fixo.visible = nv < 2; for (const m of lustres) m.visible = nv < 2; }
   function atualizarComodo() { const c = comodoEm(st.x, st.z); if (c && c !== st.comodo) { st.comodo = c; vista(c); sondar(); aoTrocarComodo(c); } }
-  function fov() { cam.fov = st.modo === 'maquete' ? 34 : (cam.aspect < 1 ? 80 : 68); if (tomada && st.modo === 'dentro') { const v = Math.atan(Math.tan(tomada.abre * Math.PI / 360) * Math.min(1, tomada.prop / cam.aspect)) * 360 / Math.PI; cam.fov = lerp(cam.fov, v, suave(tomada.k)); } cam.updateProjectionMatrix(); }
-  function medir() { cam.clearViewOffset(); const r = tela.parentElement.getBoundingClientRect(); larg = Math.max(1, r.width); altu = Math.max(1, r.height); render.setSize(larg, altu, false); cam.aspect = larg / altu; fov(); if (!V.imersivo && larg > 900) cam.setViewOffset(larg, altu, -larg * .205, 0, larg, altu); pedir(3); }
-  new ResizeObserver(medir).observe(tela.parentElement); medir();
+  function fov() { cam.fov = st.modo === 'maquete' ? 34 : (cam.aspect < 1 ? 80 : 68); cam.updateProjectionMatrix(); }
+  function medir() { cam.clearViewOffset(); const r = tela.parentElement.getBoundingClientRect(); larg = Math.max(1, r.width); altu = Math.max(1, r.height); render.setSize(larg, altu, false); cam.aspect = larg / altu; fov(); if (!V.imersivo && larg > 900) cam.setViewOffset(larg, altu, -larg * DESLOCA, 0, larg, altu); pedir(3); }
+  medir(); new ResizeObserver(() => { const r = tela.parentElement.getBoundingClientRect(); if (Math.max(1, r.width) === larg && Math.max(1, r.height) === altu) return; medir(); desenharJa(); }).observe(tela.parentElement);
+  function desenharJa() { st.trans ? aplicarVoo() : st.modo === 'maquete' ? camOrbita() : camInterior(); render.render(cena, cam); } // redesenha no mesmo instante em que o tamanho muda, sem quadro vazio
+
+  // ── voo entre a maquete e a primeira pessoa: uma curva só (s: 0 maquete, 1 dentro), percorrida nos dois sentidos
+  // o véu esconde a paisagem com a cor do fundo e se abre durante a descida; o teto e as paredes de fora entram quando a câmera cruza a altura do teto, de perfil, sem aparecer de repente
+  const ALTO = planta.pe_direito, veu = new THREE.Mesh(new THREE.SphereGeometry(13, 32, 20).scale(1, .55, 1), new THREE.MeshBasicMaterial({ color: '#ebeae7', side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false })); veu.position.set(CX, 1.3, CZ); veu.renderOrder = .5; veu.visible = false; cena.add(veu);
+  const degrau = (a, b, s) => suave(Math.min(1, Math.max(0, (s - a) / (b - a)))), frente = (p, q, d) => new V3(0, 0, -d).applyQuaternion(q).add(p);
+  // r: onde a maquete aparece na tela; sem r, na tela inteira
+  function tracarVoo(r) {
+    const W = innerWidth, H = innerHeight, q = r || { x: 0, y: 0, width: W, height: H }, lado = !!r && q.width > 900, a = q.width / q.height;
+    camInterior(); cam.updateMatrixWorld(); const p1 = cam.position.clone(), q1 = cam.quaternion.clone(); cam.clearViewOffset(); camOrbita(recuo(a, lado)); const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), chao = p0.y - frente(p0, q0, 1).y;
+    const a0 = frente(p0, q0, chao > .05 ? (p0.y - 1) / chao : orb.dist), a1 = frente(p1, q1, 2.5), e0 = new THREE.Spherical().setFromVector3(p0.clone().sub(a0)), e1 = new THREE.Spherical().setFromVector3(p1.clone().sub(a1)); e1.theta = e0.theta + Math.atan2(Math.sin(e1.theta - e0.theta), Math.cos(e1.theta - e0.theta));
+    const desce = q => Math.asin(-frente(new V3(), q, 1).y); return { p1, a0, a1, e0, e1, y0: desce(q0), y1: desce(q1), alt0: q.height, cx0: q.x + q.width * (lado ? .5 + DESLOCA : .5), cy0: q.y + q.height / 2 };
+  }
+  function poseVoo(T, s, c = cam) {
+    const giro = lerp(T.e0.theta, T.e1.theta, s), cai = lerp(T.y0, T.y1, degrau(.35, 1, s)), g = alvoT.lerpVectors(T.a0, T.a1, degrau(0, .8, s)), R = T.e0.radius * (T.e1.radius / T.e0.radius) ** s, m = degrau(.2, .7, s), y = g.y + Math.sin(cai) * R - T.p1.y;
+    c.position.set(lerp(g.x + Math.sin(giro) * Math.cos(cai) * R, T.p1.x, m), T.p1.y + (1 + Math.max(0, y)) ** (1 - s ** 3) - 1, lerp(g.z + Math.cos(giro) * Math.cos(cai) * R, T.p1.z, m)); c.rotation.set(-cai, giro, 0); return c;
+  }
+  function aplicarVoo() {
+    const T = st.trans, s = suave(T.t); poseVoo(T, s); const k = degrau(0, 1, s), t0 = Math.tan(17 * Math.PI / 180) * altu / T.alt0, t1 = Math.tan((cam.aspect < 1 ? 80 : 68) * Math.PI / 360); cam.fov = Math.atan(t0 * (t1 / t0) ** k) * 360 / Math.PI;
+    const j = 1 - degrau(0, .7, s); cam.setViewOffset(larg, altu, (larg / 2 - T.cx0) * j, (altu / 2 - T.cy0) * j, larg, altu);
+    const d = cam.position.y < ALTO; if (d !== T.dentro) { T.dentro = d; mostrar(d ? 'dentro' : 'maquete'); } uPiso.value = lerp(.3, .02, degrau(.2, 1, s)); sombra.material.opacity = 1 - degrau(.2, .6, s); veu.visible = d; veu.material.opacity = 1 - degrau(T.corte, 1, s);
+  }
+  function partir(T, t, sentido, fim) {
+    let s = 0; while (s < 1 && poseVoo(T, s).position.y > ALTO) s += .01; T.corte = Math.min(s, .9); // ponto em que cruza o teto
+    Object.assign(T, { t, sentido, fim, dentro: null }); st.trans = T; st.modo = 'transicao'; vel.x = vel.z = vel.g = 0; marca.visible = false; st.rota = st.alvo = null;
+  }
+  function chegar() { const T = st.trans; st.trans = null; veu.visible = false; sombra.material.opacity = 1; cam.clearViewOffset(); if (T.sentido > 0) { st.modo = 'dentro'; mostrar('dentro'); fov(); camInterior(); st.comodo = null; atualizarComodo(); } else { T.fim?.(); maquete(); medir(); desenharJa(); return; } T.fim?.(); }
+  function voar(id, r, arrumar, fim) {
+    if (st.trans) return; despir(); const c = planta.comodos.find(c => c.id === id) || planta.comodos[0]; postar(c); if (!comSonda.has(c.id)) { fila = [c.id]; passoSonda(); } // o reflexo do cômodo sai antes de a câmera se mexer
+    const T = tracarVoo(r); vista(c.id); arrumar?.(); medir(); if (quieto) { entrar(id, true); fim?.(); return; } partir(T, 0, 1, fim); aplicarVoo(); render.render(cena, cam); pedir(3);
+  }
+  function subir(r, fim) { if (st.trans) { st.trans.sentido = -1; st.trans.fim = fim; return; } despir(); const T = tracarVoo(r); medir(); if (quieto) { fim?.(); maquete(); medir(); desenharJa(); return; } partir(T, 1, -1, fim); aplicarVoo(); render.render(cena, cam); pedir(3); }
+
 
   function olharPara(x, z) { return Math.atan2(-(x - st.x), -(z - st.z)); }
   const inclina = c => c.altura ? -.05 : Math.abs(areaPol(c.pol)) < 4.2 ? -.3 : -.1; let alvoP = null;
   const alvoT = new THREE.Vector3();
   function entrar(id, imediato) {
-    tomada = null;
-    const c = planta.comodos.find(c => c.id === id) || planta.comodos[0], k = c.camera; { let q = perto(k[0], k[1], c, solta); if (q < 0) q = perto(k[0], k[1], null, solta); [st.x, st.z] = pt(q); } st.yaw = olharPara(k[2], k[3]); st.pitch = inclina(c); st.rota = null; st.alvo = null;
-    if (st.modo === 'maquete' && !imediato && !quieto) { const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), f0 = cam.fov; camInterior(); const q1 = cam.quaternion.clone(), p1 = cam.position.clone(); cam.position.copy(p0); cam.quaternion.copy(q0); const frente = (p, q, d) => new THREE.Vector3(0, 0, -d).applyQuaternion(q).add(p); const chao = p0.y - frente(p0, q0, 1).y, a0 = frente(p0, q0, chao > .05 ? (p0.y - 1) / chao : orb.dist), a1 = frente(p1, q1, 2.5), e0 = new THREE.Spherical().setFromVector3(p0.clone().sub(a0)), e1 = new THREE.Spherical().setFromVector3(p1.clone().sub(a1)); e1.theta = e0.theta + Math.atan2(Math.sin(e1.theta - e0.theta), Math.cos(e1.theta - e0.theta)); st.trans = { t: 0, d: 1.7, p1, a0, a1, e0, e1, f0, f1: cam.aspect < 1 ? 78 : 66, fim: () => { st.modo = 'dentro'; mostrar('dentro'); fov(); st.comodo = null; atualizarComodo(); } }; st.modo = 'transicao'; }
-    else { st.modo = 'dentro'; st.trans = null; mostrar('dentro'); fov(); camInterior(); st.comodo = null; atualizarComodo(); } pedir(3);
+    if (st.modo === 'maquete' && !imediato && !quieto) return voar(id);
+    postar(planta.comodos.find(c => c.id === id) || planta.comodos[0]); st.modo = 'dentro'; st.trans = null; mostrar('dentro'); fov(); camInterior(); st.comodo = null; atualizarComodo(); pedir(3);
   }
-  // entra já na câmera de uma foto: c = [x, altura, z, giro, inclinação, rolagem, abertura vertical, largura/altura da foto]
-  function entrarNaFoto(c, id) { vel.x = vel.z = vel.g = 0; marca.visible = false; st.trans = st.rota = st.alvo = null; tomada = { y: c[1], rola: c[5], abre: c[6], prop: c[7], k: 1, solta: false }; st.x = c[0]; st.z = c[2]; st.yaw = c[3]; st.pitch = c[4]; st.modo = 'dentro'; mostrar('dentro'); fov(); camInterior(); st.comodo = id; vista(id); sondar(); aoTrocarComodo(id); pedir(3); } // o cômodo vem da foto: algumas foram tiradas da porta
-  function maquete() { tomada = null; vel.x = vel.z = vel.g = 0; st.modo = 'maquete'; st.trans = null; st.rota = null; st.comodo = null; mostrar('maquete'); fov(); aoTrocarComodo(null); pedir(3); }
+  function postar(c) { const k = c.camera; let q = perto(k[0], k[1], c, solta); if (q < 0) q = perto(k[0], k[1], null, solta); [st.x, st.z] = pt(q); st.yaw = olharPara(k[2], k[3]); st.pitch = inclina(c); st.rota = null; st.alvo = null; }
+  function maquete() { cam.clearViewOffset(); vel.x = vel.z = vel.g = 0; st.modo = 'maquete'; st.trans = null; st.rota = null; st.comodo = null; mostrar('maquete'); fov(); aoTrocarComodo(null); pedir(3); }
   // indo a um cômodo, contorna os móveis; no clique, vai direto ao ponto, passando por cima deles
   function andarAte(x, z, olhar, depressa) {
     const aqui = planta.comodos.find(c => c.id === comodoEm(st.x, st.z)), de = M => { const k = aqui ? perto(st.x, st.z, aqui, M) : -1; return k < 0 ? perto(st.x, st.z, null, M) : k; }, la = planta.comodos.find(c => c.id === comodoEm(x, z)), ate = M => { const k = la ? perto(x, z, la, M) : -1; return k < 0 ? perto(x, z, null, M) : k; };
@@ -140,7 +170,23 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   function mudou() { refazerPecas(); refazerLuz(); for (const [g, a, b, sala] of fixos) {
       const R = nivel ? [] : [...fora_].filter(i => planta.moveis[i].s === sala).map(i => caixaItem.get(i)).filter(Boolean); if (!R.length) { g.setAttribute('irr', nivel ? b : a); continue; }
       const n = a.array.slice(), p = g.attributes.position; for (let i = 0; i < p.count; i++) for (const k of R) { const d = Math.hypot(Math.max(k[0] - p.getX(i), 0, p.getX(i) - k[2]), Math.max(k[1] - p.getZ(i), 0, p.getZ(i) - k[3])), t = 1 - Math.min(1, Math.max(0, (d - .25) / .7)); if (t > 0) for (let e = 0; e < 3; e++) n[i * 4 + e] = Math.max(n[i * 4 + e], lerp(n[i * 4 + e], b.array[i * 4 + e], t)); } g.setAttribute('irr', new THREE.BufferAttribute(n, 4, true)); } mostrar(st.modo === 'maquete' ? 'maquete' : 'dentro'); montarGrade(); refazerSondas(); pedir(3); }
-  function nivelar(n) { nivel = n; mudou(); }
+  // ── sumir e voltar: os móveis descem perdendo a opacidade, e a luz do cômodo muda junto
+  // cada peça é desenhada duas vezes: a casca marca a profundidade e a cor entra por cima, para não se ver o miolo do móvel
+  const DESCE = .55, DURA = .6, VOO = 1.35; let anima = null;
+  const emCena = (a, b) => { const x = Math.min(a, b), y = Math.max(a, b); return [...(x < 1 && y > 0 ? grupos.movel.children : []), ...(x < 2 && y > 1 ? [...grupos.fixo.children, ...lustres] : [])]; };
+  function vestir(m) { const [mat, sala] = m.userData.lote, cor = material(mat, sala, false, 'cor'), u = m.userData; if (u.rasa === undefined) { m.geometry.computeBoundingBox(); u.rasa = m.geometry.boundingBox.max.y < .09; } u.antes = [m.material, m.renderOrder]; m.material = cor; if (!MAT[mat].opac) { m.renderOrder = .2; u.casca ||= Object.assign(new THREE.Mesh(m.geometry, material(mat, sala, false, 'casca')), { renderOrder: .1 }); m.add(u.casca); } }
+  function despir() { if (!anima) return; for (const m of anima.L) { [m.material, m.renderOrder] = m.userData.antes; if (m.userData.casca) m.remove(m.userData.casca); m.position.y = 0; } uMix.value = 1; anima = null; }
+  function passoAnima(dt) { const A = anima; A.t = Math.min(1, Math.max(0, A.t + (A.some ? dt : -dt) / DURA)); const e = suave(A.t), l = suave(Math.min(1, A.t * 1.6)); uMix.value = A.some ? l : 1 - l; /* a sombra sai um pouco antes do móvel */ for (const m of A.L) { m.position.y = m.userData.rasa ? 0 : -DESCE * e; m.material.opacity = m.material.userData.opac * (1 - e); } if (A.t === (A.some ? 1 : 0)) { despir(); mostrar(st.modo === 'maquete' ? 'maquete' : 'dentro'); sondar(); } }
+  function nivelar(n, suavemente) {
+    if (!suavemente || quieto || n === nivel) { despir(); nivel = n; mudou(); return; }
+    const de = nivel, t = anima ? anima.t : n > de ? 0 : 1, la = uLuz.value, ia = fixos.map(f => f[0].attributes.irr); despir(); nivel = n; mudou(); if (fila.length && st.modo === 'dentro') passoSonda(); // o reflexo novo sai antes de começar, para não travar no meio
+    uLuzA.value = la; fixos.forEach((f, i) => f[0].setAttribute('irrA', ia[i])); anima = { de, t, some: n > de, L: emCena(de, n) }; anima.L.forEach(vestir); passoAnima(0); mostrar(st.modo === 'maquete' ? 'maquete' : 'dentro'); pedir(3);
+  }
+  // deixa prontos os programas da placa de vídeo usados só na animação
+  // desenha uma vez a vista de dentro (some no mesmo instante) e faz os reflexos aos poucos, para o voo não engasgar
+  function aquecer() { if (st.modo !== 'maquete') return; mostrar('dentro'); const L = []; cena.traverse(m => { if (m.frustumCulled) { m.frustumCulled = false; L.push(m); } }); render.render(cena, cam); for (const m of L) m.frustumCulled = true; mostrar('maquete'); camOrbita(); render.render(cena, cam); }
+  function adiantar() { if (st.modo !== 'maquete' || !ativo || ptr.size) return setTimeout(adiantar, 600); const c = ['sala', ...planta.comodos.map(c => c.id)].find(i => planta.comodos.some(c => c.id === i) && !comSonda.has(i)); if (!c) return; const t0 = performance.now(); fila = [c]; passoSonda(); fila = []; if (performance.now() - t0 < 120) setTimeout(adiantar, 350); }
+  const ensaiar = () => { if (anima || quieto) return; const g = new THREE.Group(); for (const m of emCena(0, 2)) { const [mat, sala] = m.userData.lote; g.add(new THREE.Mesh(m.geometry, material(mat, sala, false, 'cor'))); } render.compileAsync(g, cam, cena).catch(() => { }); };
   function remover(it) { fora_.add(it); mudou(); return { item: it, nome: NOME_MOVEL[planta.moveis[it].t] || 'Móvel' }; }
   function devolver(it) { it === undefined ? fora_.clear() : fora_.delete(it); mudou(); }
   const escolhas = { piso: {}, parede: {}, revest: {} };
@@ -157,8 +203,8 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   function sondar() { if (st.comodo && !comSonda.has(st.comodo) && !fila.includes(st.comodo)) fila.unshift(st.comodo); if (veloz) for (const c of planta.comodos) if (!comSonda.has(c.id) && !fila.includes(c.id)) fila.push(c.id); }
   function refazerSondas() { comSonda.clear(); fila = []; sondar(); }
   function passoSonda() {
-    if (V.segura && comSonda.has(st.comodo)) return; const t0 = performance.now(), id = fila.shift(), c = planta.comodos.find(c => c.id === id); if (!c) return; comSonda.add(id); const antes = [grupos.teto.visible, grupos.fora.visible, grupos.pele.visible, grupos.corte.visible], tm = render.toneMapping; mostrar('dentro'); vista(id); render.toneMapping = THREE.NoToneMapping;
-    const t = pmrem.fromScene(cena, 0, .05, 300, { size: tam, position: new V3(...c.sonda) }); render.toneMapping = tm;[grupos.teto.visible, grupos.fora.visible, grupos.pele.visible, grupos.corte.visible] = antes; vista(st.comodo);
+    const t0 = performance.now(), id = fila.shift(), c = planta.comodos.find(c => c.id === id); if (!c) return; comSonda.add(id); const antes = [grupos.teto.visible, grupos.fora.visible, grupos.pele.visible, grupos.corte.visible], tm = render.toneMapping; mostrar('dentro'); vista(id); render.toneMapping = THREE.NoToneMapping;
+    const t = pmrem.fromScene(cena, 0, .05, 300, { size: tam, position: new V3(...c.sonda) }); render.toneMapping = tm;[grupos.teto.visible, grupos.fora.visible, grupos.pele.visible, grupos.corte.visible] = antes; uPiso.value = antes[0] ? .02 : .3; vista(st.comodo);
     for (const m of mats.values()) if (m.userData.sala === id && m.envMap) m.envMap = t.texture; sondas[id]?.dispose(); sondas[id] = t; if (veloz === null && ++V.nSondas > 1) { veloz = !fraco && performance.now() - t0 < 90; sondar(); } pedir(2);
   }
 
@@ -169,7 +215,7 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   tela.addEventListener('pointermove', e => {
     if (!ptr.has(e.pointerId) || !arrasto) return; const a = ptr.get(e.pointerId), dx = e.clientX - a[0], dy = e.clientY - a[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); arrasto.d += Math.abs(dx) + Math.abs(dy);
     if (ptr.size === 2) { const d = distP(); if (st.modo === 'maquete') orb.dist = Math.min(30, Math.max(8, orb.dist * pinca / d)); else if (st.modo === 'dentro' && pinca) impulso((d - pinca) / 45); pinca = d; arrasto.d = 99; pedir(); return; }
-    if (st.modo === 'maquete') { orb.gira = false; orb.az -= dx * .006; orb.pol = Math.min(1.25, Math.max(.05, orb.pol - dy * .005)); } else if (st.modo === 'dentro') { const k = cam.fov / altu * Math.PI / 180 * 1.15; st.yaw += dx * k; st.pitch = Math.min(1.1, Math.max(-1.2, st.pitch + dy * k)); if (st.rota) st.rota.livre = true; st.alvo = null; } pedir();
+    if (st.modo === 'maquete') { orb.gira = false; orb.az -= dx * .008; orb.pol = Math.min(1.25, Math.max(.05, orb.pol - dy * .0066)); } else if (st.modo === 'dentro') { const k = cam.fov / altu * Math.PI / 180 * 1.55; st.yaw += dx * k; st.pitch = Math.min(1.1, Math.max(-1.2, st.pitch + dy * k)); if (st.rota) st.rota.livre = true; st.alvo = null; } pedir();
   });
   const largar = e => { if (!ptr.has(e.pointerId)) return; ptr.delete(e.pointerId); if (e.type === 'pointerup' && arrasto && arrasto.d < 8 && performance.now() - arrasto.t < 600) clique(e); if (!ptr.size) arrasto = null; }; tela.addEventListener('pointerup', largar); tela.addEventListener('pointercancel', largar);
   tela.addEventListener('wheel', e => { if (st.modo === 'maquete') { if (!V.imersivo) return; orb.dist = Math.min(30, Math.max(8, orb.dist * (1 + e.deltaY * .0008))); } else if (st.modo === 'dentro') { impulso(-Math.sign(e.deltaY) * Math.min(1, Math.abs(e.deltaY) / 60)); } e.preventDefault(); pedir(); }, { passive: false });
@@ -209,19 +255,19 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   const resolucao = v => { nitido = v; render.setPixelRatio(v ? cheio : dpr); render.setSize(larg, altu, false); };
   function quadro(t) {
     requestAnimationFrame(quadro); const dt = Math.min(.05, (t - ant) / 1000); const bruto = t - ant; ant = t; if (!ativo) return; let anda = false;
-    if (st.trans) { const T = st.trans; T.t = Math.min(1, T.t + dt / T.d); const k = suave(T.t); alvoT.lerpVectors(T.a0, T.a1, 1 - (1 - k) ** 2); cam.position.setFromSphericalCoords(T.e0.radius * (T.e1.radius / T.e0.radius) ** k, lerp(T.e0.phi, T.e1.phi, k ** 6), lerp(T.e0.theta, T.e1.theta, k)).add(alvoT); { const s = suave(Math.min(1, Math.max(0, (k - .5) / .33))); cam.position.x = lerp(cam.position.x, T.p1.x, s); cam.position.z = lerp(cam.position.z, T.p1.z, s); } cam.lookAt(alvoT); /* desce por cima das paredes, sempre de olho no cômodo, e só inclina quando já entrou */ cam.fov = lerp(T.f0, T.f1, k); cam.updateProjectionMatrix(); if (T.t >= 1) { st.trans = null; T.fim(); } anda = true; }
+    if (st.trans) { const T = st.trans; T.t = Math.min(1, Math.max(0, T.t + T.sentido * dt / VOO)); if (T.t === (T.sentido > 0 ? 1 : 0)) chegar(); else aplicarVoo(); anda = true; }
     else if (st.modo === 'maquete') { if (orb.gira) { orb.az += dt * .07; anda = true; } camOrbita(); }
     else {
       const T = teclas, F = (T.f ? 1 : 0) - (T.t ? 1 : 0), D = (T.d ? 1 : 0) - (T.e ? 1 : 0), Q = Math.hypot(F, D) || 1, V0 = T.corre ? 4 : 2.4, s = Math.sin(st.yaw), c = Math.cos(st.yaw), k = 1 - Math.exp(-dt * 10);
-      vel.x += ((-s * F + c * D) / Q * V0 - vel.x) * k; vel.z += ((-c * F - s * D) / Q * V0 - vel.z) * k; vel.g += (((T.ge ? 1 : 0) - (T.gd ? 1 : 0)) * 1.9 - vel.g) * k;
+      vel.x += ((-s * F + c * D) / Q * V0 - vel.x) * k; vel.z += ((-c * F - s * D) / Q * V0 - vel.z) * k; vel.g += (((T.ge ? 1 : 0) - (T.gd ? 1 : 0)) * 2.5 - vel.g) * k;
       if (Math.abs(vel.g) > .01) { st.yaw += vel.g * dt; st.alvo = null; anda = true; } else vel.g = 0; if (Math.hypot(vel.x, vel.z) > .02) { if (!tentar(vel.x * dt, vel.z * dt)) vel.x = vel.z = 0; anda = true; } else vel.x = vel.z = 0;
       const R = st.rota; if (R) { let p = R.v * dt; while (p > 0 && R.i < R.r.length) { const [a, b] = R.r[R.i], d = Math.hypot(a - st.x, b - st.z); if (d <= p) { st.x = a; st.z = b; p -= d; R.i++; } else { st.x += (a - st.x) / d * p; st.z += (b - st.z) / d * p; p = 0; } } if (R.i < R.r.length && !R.livre && (R.olhar || R.L > 2.2)) { const [a, b] = R.r[R.i]; st.yaw += angulo(st.yaw, olharPara(a, b)) * Math.min(1, dt * 4.2); st.pitch = lerp(st.pitch, -.08, Math.min(1, dt * 2)); } atualizarComodo(); if (R.i >= R.r.length) { if (R.olhar && !R.livre) st.alvo = olharPara(...R.olhar); st.rota = null; marca.visible = false; } anda = true; }
-      if (st.alvo !== null) { const d = angulo(st.yaw, st.alvo); st.yaw += d * Math.min(1, dt * 4); if (alvoP !== null) st.pitch = lerp(st.pitch, alvoP, Math.min(1, dt * 4)); anda = true; if (Math.abs(d) < .01) st.alvo = null; } if (tomada?.solta) { tomada.k = Math.max(0, tomada.k - dt / 1.5); fov(); if (!tomada.k) tomada = null; anda = true; } camInterior();
+      if (st.alvo !== null) { const d = angulo(st.yaw, st.alvo); st.yaw += d * Math.min(1, dt * 4); if (alvoP !== null) st.pitch = lerp(st.pitch, alvoP, Math.min(1, dt * 4)); anda = true; if (Math.abs(d) < .01) st.alvo = null; } camInterior();
     }
-    if (anda) pedir(2); if (fila.length && !st.trans && st.modo === 'dentro') passoSonda(); if (sujo <= 0) { if (!nitido && dpr < cheio && !st.trans && !fila.length && ++repouso > 9) { resolucao(true); render.render(cena, cam); } return; } repouso = 0; if (nitido) resolucao(false); sujo--; render.render(cena, cam); aoMover(st, orb); V.aoQuadro?.();
+    if (anima) { passoAnima(dt); anda = true; } if (anda) pedir(2); if (fila.length && !st.trans && !anima && st.modo === 'dentro') passoSonda(); if (sujo <= 0) { if (!nitido && dpr < cheio && !st.trans && !fila.length && ++repouso > 9) { resolucao(true); render.render(cena, cam); } return; } repouso = 0; if (nitido) resolucao(false); sujo--; render.render(cena, cam); aoMover(st, orb); V.aoQuadro?.();
     if (anda && bruto > 42 && bruto < 400 && !fila.length) { if (++lento > 40 && dpr > .6) { dpr = Math.max(.6, dpr - .3); render.setPixelRatio(dpr); medir(); lento = 0; } } else if (lento) lento -= .5;
   }
-  mostrar('maquete'); requestAnimationFrame(quadro); aoCarregar(1);
+  mostrar('maquete'); requestAnimationFrame(quadro); aquecer(); aoCarregar(1); setTimeout(ensaiar, 900); setTimeout(adiantar, 300);
   const projetar = (x, y, z) => { const v = new V3(x, y, z).project(cam); return [(v.x + 1) / 2 * larg, (1 - v.y) / 2 * altu, v.z < 1]; };
   // planta humanizada: a própria cena vista de cima, sem perspectiva
   function retratoPlanta(l, x0, z0, w, h) {
@@ -230,7 +276,7 @@ export async function criarVisita({ tela, planta, base, aoTrocarComodo = () => {
   }
   // imagem do que está na tela agora, para dissolver uma vista na outra
   function copia() { render.render(cena, cam); const c = document.createElement('canvas'); c.width = tela.width; c.height = tela.height; c.getContext('2d').drawImage(tela, 0, 0); return c; }
-  Object.assign(V, { copia, entrarNaFoto, soltarFoto() { if (tomada) tomada.solta = true; pedir(3); }, assentou: () => st.modo === 'dentro' && comSonda.has(st.comodo) && sujo <= 0, retratoPlanta, vistaAtual, verDe, entrar, irPara, maquete, projetar, estado: st, orbita: orb, planta, andarAte, pedir, pausar: v => { ativo = !v; pedir(3); }, _cam: cam, _render: render, _olhar(x, z, yaw, pitch, y) { st.x = x; st.z = z; st.yaw = yaw; st.pitch = pitch; pedir(3); }, nivelar, remover, devolver, acabar, resumoReforma, tirados: () => fora_.size, nivel: () => nivel, escolhas, limparReforma, pronto: () => !fila.length && !st.trans && !st.rota && sujo <= 0, _grade: () => { let o = ''; for (let j = 0; j < NZ; j++) { for (let i = 0; i < NX; i++) o += livre[j * NX + i] ? '#' : noAr(X0 + (i + .5) * CEL, Z0 + (j + .5) * CEL) ? '.' : ' '; o += '\n'; } return o; } }); return V;
+  Object.assign(V, { copia, voar, subir, medir, _pose: poseVoo, retratoPlanta, vistaAtual, verDe, entrar, irPara, maquete, projetar, estado: st, orbita: orb, planta, andarAte, pedir, pausar: v => { ativo = !v; pedir(3); }, _cam: cam, _render: render, _olhar(x, z, yaw, pitch, y) { st.x = x; st.z = z; st.yaw = yaw; st.pitch = pitch; pedir(3); }, nivelar, remover, devolver, acabar, resumoReforma, tirados: () => fora_.size, animando: () => anima ? anima.t : null, nivel: () => nivel, escolhas, limparReforma, pronto: () => !fila.length && !st.trans && !st.rota && sujo <= 0, _grade: () => { let o = ''; for (let j = 0; j < NZ; j++) { for (let i = 0; i < NX; i++) o += livre[j * NX + i] ? '#' : noAr(X0 + (i + .5) * CEL, Z0 + (j + .5) * CEL) ? '.' : ' '; o += '\n'; } return o; } }); return V;
 }
 // computador sem placa de vídeo: começa com menos resolução
 function semPlaca() { try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); g.getExtension('WEBGL_lose_context')?.loseContext(); return /swiftshader|llvmpipe|software|basic render/i.test(n); } catch { return false; } }

@@ -75,7 +75,7 @@ function ajudar() {
   if (!ajudou) { ajudou = true; const a = $('#ajuda'); a.textContent = cel.matches || matchMedia('(pointer: coarse)').matches ? 'Toque no chão para andar. Arraste para olhar em volta.' : 'Arraste para olhar em volta. Clique onde quer ir, use W A S D, as setas ou a roda do mouse. Shift anda mais rápido.'; const some = () => { a.style.opacity = 0; }; setTimeout(() => { if (!$('#troca').classList.contains('chama')) return some(); a.textContent = 'Toque em “Sem móveis” e veja o apartamento vazio'; a.style.opacity = 1; setTimeout(some, 6000); }, 6500); $('#tela').addEventListener('pointerdown', () => setTimeout(some, 900), { once: true }); }
 }
 function sair3D(volta = true, direto) {
-  if (!V.imersivo || saindo) return; saindo = true; hud.animate([{ opacity: 1 }, { opacity: 0 }], 160).finished.catch(() => { }).then(() => { if (saindo || !V.imersivo) hud.hidden = true; }); $('#ir-agendar').hidden = false; pararGuia(); $('#foto-lado').hidden = true; abrirReforma(false); const rr = V.resumoReforma(); $('#leva').hidden = !rr; $('#leva').textContent = rr && 'Vai junto a reforma que você montou: ' + rr + '.'; if (volta && history.state?.v) history.back();
+  if (!V.imersivo || saindo) return; saindo = true; hud.animate([{ opacity: 1 }, { opacity: 0 }], 160).finished.catch(() => { }).then(() => { if (saindo || !V.imersivo) hud.hidden = true; }); pararGuia(); $('#foto-lado').hidden = true; abrirReforma(false); const rr = V.resumoReforma(); $('#leva').hidden = !rr; $('#leva').textContent = rr && 'Vai junto a reforma que você montou: ' + rr + '.'; if (volta && history.state?.v) history.back();
   imergir(false); const r = palco.getBoundingClientRect(), v = aVista(r); imergir(true); // mede onde a maquete vai pousar na página
   const fim = () => { palco.classList.remove('saindo'); imergir(false); saindo = false; };
   if (v && !direto && V.estado.modo !== 'maquete') { palco.classList.add('saindo'); V.subir(r, fim); }
@@ -85,7 +85,7 @@ addEventListener('popstate', () => V?.imersivo && sair3D(false)); addEventListen
 $('#bt-entrar').onclick = () => entrar3D('sala'); $('#h-sair').onclick = () => sair3D();
 $('#h-agendar').onclick = () => { sair3D(false, true); if (history.state?.v) history.replaceState(null, ''); $('#agendar').scrollIntoView(); $('#form').hidden || $('#form').nome.focus({ preventScroll: true }); evento('formulario'); };
 $('#h-maquete').onclick = () => { pararGuia(); $('#foto-lado').hidden = true; V.estado.modo === 'maquete' ? V.entrar(V.ultimo || 'sala') : (V.ultimo = atual, V.subir()); };
-{ const v = new Set(), o = new IntersectionObserver(L => { for (const e of L) v[e.isIntersecting ? 'add' : 'delete'](e.target); $('#ir-agendar').classList.toggle('longe', v.size > 0); }); o.observe($('#agendar')); o.observe($('.acoes')); } // no celular, o botão fixo de agendar aparece depois da visita e some quando já há outro na tela
+new IntersectionObserver(([e]) => $('.acoes').classList.toggle('longe', e.isIntersecting)).observe($('#agendar')); // no celular, 3D e agendar flutuam desde o começo e saem quando o formulário aparece
 // ── móveis e reforma
 const ref = $('#reforma'), marcaB = (g, f) => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', f(b))); let soAqui = true;
 const AMOSTRA = { atual: 'linear-gradient(135deg,#f1efea 50%,#dcd3c3 50%)' };
